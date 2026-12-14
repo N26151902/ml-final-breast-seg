@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# data, weights and run outputs stay off the repo
+runs/
+*.pt
+*.pth
+*.zip
+Dataset/
+# credentials
+kaggle.json
+access_token
+.env

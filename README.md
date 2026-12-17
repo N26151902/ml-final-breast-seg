@@ -10,8 +10,9 @@ Train 用來訓練，Validation 用來選模型和 checkpoint，Test 只在最�
 | `train.py` | 訓練。每個 epoch 在 Validation 上算 mIoU，存 `best.pt`（最佳）和 `last.pt`（可接續訓練） |
 | `predict.py` | 對 val／test 每張 patch 輸出同名的 512×512 單通道 PNG（有效區域為 0–3，無效區域為 255） |
 | `evaluate.py` | 比對預測和標籤，輸出各類 IoU／Dice／Precision／Recall、mIoU、混淆矩陣 |
+| `predict_sw.py` | 重疊滑動視窗推論：讀完整 ROI，用視窗滑動預測、高斯加權融合，再切回官方 patch 輸出（格式同 `predict.py`，預設存到 `<ckpt 資料夾>/sw/pred_<split>`） |
 | `stitch.py` | 依 `patch_manifest.csv` 把 patch 預測拼回完整 ROI，產生「原圖／標籤／預測／錯誤」對照圖和每個 ROI 的分數（用來挑成功和失敗案例） |
-| `seg/` | 資料讀取與增強、loss、評估指標、模型建立 |
+| `seg/` | 資料讀取與增強、loss、評估指標、模型建立；`seg/roi.py` 是改動 4 用的 ROI 隨機裁切與滑動視窗驗證 |
 | `kaggle_train.ipynb` | Kaggle 上的訓練範本 |
 
 ## 環境
@@ -65,8 +66,14 @@ python train.py --data-root $R --exp wce_dice --loss wce_dice
 # 改動 2：取樣 + 增強 → 過採樣含原位癌／正常腺體的 patch，加 H&E 顏色增強
 python train.py --data-root $R --exp rare_aug --loss wce_dice --sampler rare --color-jitter 0.1
 
-# 改動 3（選做）：架構 → SegFormer-B1
-python train.py --data-root $R --exp segformer_b1 --arch Segformer --encoder mit_b1 --loss wce_dice
+# 改動 3：架構 → SegFormer-B1（其餘同改動 2）
+python train.py --data-root $R --exp segformer_b1 --arch Segformer --encoder mit_b1 --loss wce_dice --sampler rare --color-jitter 0.1
+
+# 改動 4（最終模型）：視野 → 從 Train 完整 ROI 隨機裁 1024×1024 訓練（其餘同改動 3）
+#   --roi-rare-frac 0.33 取代 --sampler rare：1/3 的裁切放在原位癌／正常腺體附近
+#   --batch-size 2：1024 裁切每批 2 張，像素量等於 512 patch 的 8 張
+#   --val-mode sw：每個 epoch 用 1024 視窗（步長 512）滑動預測完整 Val ROI，再切回官方 patch 算 mIoU
+python train.py --data-root $R --exp segformer_b1_roi1024 --arch Segformer --encoder mit_b1 --loss wce_dice --color-jitter 0.1 --roi-crop 1024 --roi-rare-frac 0.33 --batch-size 2 --val-mode sw --val-window 1024 --val-stride 512
 
 # 中斷後接續（其他參數要和原本一樣）
 python train.py --data-root $R --exp baseline --resume
@@ -75,7 +82,19 @@ python train.py --data-root $R --exp baseline --resume
 python predict.py  --data-root $R --ckpt D:/ML_Final/runs/baseline/best.pt --split val
 python evaluate.py --data-root $R --split val --pred D:/ML_Final/runs/baseline/pred_val
 python stitch.py   --data-root $R --split val --pred D:/ML_Final/runs/baseline/pred_val
+
+# 滑動視窗推論（報告的主要結果）：Baseline、改動 1–3 用 512 視窗、步長 256
+python predict_sw.py --data-root $R --ckpt D:/ML_Final/runs/segformer_b1/best.pt --split val --window 512 --stride 256
+python evaluate.py   --data-root $R --split val --pred D:/ML_Final/runs/segformer_b1/sw/pred_val
+python stitch.py     --data-root $R --split val --pred D:/ML_Final/runs/segformer_b1/sw/pred_val
+
+# 改動 4 用和訓練裁切一樣大的 1024 視窗、步長 512（繳交的 test 預測就是這個 sw/pred_test）
+python predict_sw.py --data-root $R --ckpt D:/ML_Final/runs/segformer_b1_roi1024/best.pt --split test --window 1024 --stride 512 --batch-size 4
+python evaluate.py   --data-root $R --split test --pred D:/ML_Final/runs/segformer_b1_roi1024/sw/pred_test
+python stitch.py     --data-root $R --split test --pred D:/ML_Final/runs/segformer_b1_roi1024/sw/pred_test
 ```
+
+上面每組的參數都和實際跑的一致，可以對照各實驗資料夾裡的 `config.json`。
 
 每次實驗的輸出（`runs/<exp>/`）：`best.pt`、`last.pt`、`config.json`、`log.csv`（每個 epoch 的 loss 和 Val 各類 IoU，可直接畫學習曲線）、`pred_<split>/`、`metrics_<split>.json`、`roi_<split>/`（拼好的 ROI、對照圖、`roi_metrics.csv`）。
 

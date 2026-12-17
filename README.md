@@ -109,6 +109,7 @@ python stitch.py     --data-root $R --split test --pred D:/ML_Final/runs/segform
 ## 預設訓練設定
 
 AdamW（lr 3e-4，weight decay 1e-4），1 個 epoch 線性 warmup 後 cosine 衰減，batch 4，完整 512×512，AMP 混合精度，最多 40 個 epoch。Validation mIoU 連續 10 個 epoch 沒進步就提早停止。資料增強是隨機 90 度旋轉和翻轉；加 `--color-jitter` 才會開 H&E 顏色增強。
+例外是改動 4：改用 Train ROI 隨機裁切的 1024×1024 訓練（`--roi-crop 1024`），batch 2，每個 epoch 896 張裁切（像素量等於 3,583 個 patch），不用 `--sampler rare`，改由 `--roi-rare-frac 0.33` 讓 1/3 的裁切落在原位癌／正常腺體附近；每個 epoch 的 Validation 用 1024 視窗、步長 512 滑動預測完整 ROI 再切回官方 patch 計分。
 本機（RTX 3050 Laptop）實測 U-Net-R34 一個 epoch（含 Validation）約 200 秒，40 個 epoch 約 2.2 小時。
 
 ## 資料來源與授權

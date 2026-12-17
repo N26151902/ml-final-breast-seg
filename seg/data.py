@@ -88,7 +88,8 @@ class PatchDataset(Dataset):
         img, label = np.rot90(img, k), np.rot90(label, k)
         if rng.rand() < 0.5:
             img, label = img[:, ::-1], label[:, ::-1]
-        # color: H&E stain variation (brightness / contrast / per-channel scale)
+        # colour jitter in RGB space to mimic H&E stain variation (not a stain-space / HED augmentation):
+        # per-channel scale and contrast by +-j, brightness shift by +-j/2 of the 0-255 range
         if self.color_jitter > 0:
             j = self.color_jitter
             f = img.astype(np.float32)

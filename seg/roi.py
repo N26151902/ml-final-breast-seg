@@ -110,7 +110,7 @@ class RoiCropDataset(Dataset):
 
 
 def augment(img, label, color_jitter):
-    """Same augmentation as PatchDataset: rot90 + flip, optional H&E colour jitter."""
+    """Same augmentation as PatchDataset: rot90 + flip, optional RGB colour jitter."""
     rng = np.random
     k = rng.randint(4)
     img, label = np.rot90(img, k), np.rot90(label, k)

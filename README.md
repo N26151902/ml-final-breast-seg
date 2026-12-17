@@ -63,13 +63,13 @@ python train.py --data-root $R --exp baseline
 # 改動 1：loss → 加權 CE + Dice
 python train.py --data-root $R --exp wce_dice --loss wce_dice
 
-# 改動 2：取樣 + 增強 → 過採樣含原位癌／正常腺體的 patch，加 H&E 顏色增強
+# 改動 2：取樣 + 增強 → 過採樣含原位癌／正常腺體的 patch，加 RGB 顏色增強（模擬 H&E 染色差異）
 python train.py --data-root $R --exp rare_aug --loss wce_dice --sampler rare --color-jitter 0.1
 
 # 改動 3：架構 → SegFormer-B1（其餘同改動 2）
 python train.py --data-root $R --exp segformer_b1 --arch Segformer --encoder mit_b1 --loss wce_dice --sampler rare --color-jitter 0.1
 
-# 改動 4（最終模型）：視野 → 從 Train 完整 ROI 隨機裁 1024×1024 訓練（其餘同改動 3）
+# 改動 4（最終模型）：視野 → 從 Train 完整 ROI 隨機裁 1024×1024 訓練（模型、loss、顏色增強同改動 3；取樣、batch、Validation 方式不同，見下方註解）
 #   --roi-rare-frac 0.33 取代 --sampler rare：1/3 的裁切放在原位癌／正常腺體附近
 #   --batch-size 2：1024 裁切每批 2 張，像素量等於 512 patch 的 8 張
 #   --val-mode sw：每個 epoch 用 1024 視窗（步長 512）滑動預測完整 Val ROI，再切回官方 patch 算 mIoU
@@ -108,7 +108,7 @@ python stitch.py     --data-root $R --split test --pred D:/ML_Final/runs/segform
 
 ## 預設訓練設定
 
-AdamW（lr 3e-4，weight decay 1e-4），1 個 epoch 線性 warmup 後 cosine 衰減，batch 4，完整 512×512，AMP 混合精度，最多 40 個 epoch。Validation mIoU 連續 10 個 epoch 沒進步就提早停止。資料增強是隨機 90 度旋轉和翻轉；加 `--color-jitter` 才會開 H&E 顏色增強。
+AdamW（lr 3e-4，weight decay 1e-4），1 個 epoch 線性 warmup 後 cosine 衰減，batch 4，完整 512×512，AMP 混合精度，最多 40 個 epoch。Validation mIoU 連續 10 個 epoch 沒進步就提早停止。資料增強是隨機 90 度旋轉和翻轉；加 `--color-jitter` 才會開顏色增強：在 RGB 空間把各通道和對比隨機縮放 ±j、亮度平移 ±j/2（`--color-jitter 0.1` 即通道與對比 ±10%、亮度 ±5% 的 0–255 範圍），用來模擬不同醫院的 H&E 染色差異；不是在 H&E 染劑空間做的 stain augmentation。
 例外是改動 4：改用 Train ROI 隨機裁切的 1024×1024 訓練（`--roi-crop 1024`），batch 2，每個 epoch 896 張裁切（像素量等於 3,583 個 patch），不用 `--sampler rare`，改由 `--roi-rare-frac 0.33` 讓 1/3 的裁切落在原位癌／正常腺體附近；每個 epoch 的 Validation 用 1024 視窗、步長 512 滑動預測完整 ROI 再切回官方 patch 計分。
 本機（RTX 3050 Laptop）實測 U-Net-R34 一個 epoch（含 Validation）約 200 秒，40 個 epoch 約 2.2 小時。
 

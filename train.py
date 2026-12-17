@@ -41,7 +41,7 @@ def parse_args():
     p.add_argument("--sampler", default="none", choices=["none", "rare"],
                    help="rare = oversample patches that contain in-situ / healthy-gland pixels")
     p.add_argument("--rare-factor", type=float, default=4.0)
-    p.add_argument("--color-jitter", type=float, default=0.0, help="H&E colour augmentation strength, e.g. 0.1")
+    p.add_argument("--color-jitter", type=float, default=0.0, help="RGB colour jitter strength (mimics H&E stain variation), e.g. 0.1")
     p.add_argument("--patience", type=int, default=10, help="early stop after N epochs without val mIoU gain; 0 = off")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--no-amp", action="store_true")
